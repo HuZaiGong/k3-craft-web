@@ -7,9 +7,10 @@
  * 只生成"暴露在空气/透明方块旁"的面 —— 这是体素渲染最重要的优化。
  */
 import * as THREE from 'three';
-import { SimplexNoise, hash2 } from './noise.js';
+import { SimplexNoise } from './noise.js';
 import { B, BLOCKS, faceTile } from './blocks.js';
 import { TILE_SIZE, ATLAS_SIZE } from './textures.js';
+import { InfiniteWorld } from './infinite.js';
 
 export const CHUNK = 16;          // 区块边长
 export const HEIGHT = 64;         // 世界高度
@@ -40,6 +41,7 @@ export class World {
   constructor(seed) {
     this.seed = seed;
     this.noise = new SimplexNoise(seed);
+    this.infinite = new InfiniteWorld(seed);
     /** 区块数据：key "cx,cz" -> Uint8Array(CHUNK*CHUNK*HEIGHT) */
     this.chunks = new Map();
     /** 区块网格：key -> {opaque: Mesh, water: Mesh} */
@@ -50,18 +52,19 @@ export class World {
   key(cx, cz) { return cx + ',' + cz; }
   static localIndex(lx, y, lz) { return (y * CHUNK + lz) * CHUNK + lx; }
 
-  /** 读取世界坐标下的方块（越界：y<0 视为基岩，水平越界视为空气） */
+  /** 读取世界坐标下的方块（越界：y<0 视为基岩，y>=HEIGHT 视为空气） */
   getBlock(x, y, z) {
     if (y < 0) return B.BEDROCK;
     if (y >= HEIGHT) return B.AIR;
-    if (x < 0 || z < 0 || x >= SIZE_X || z >= SIZE_Z) return B.AIR;
-    const c = this.chunks.get((x >> 4) + ',' + (z >> 4));
-    return c ? c[(y * CHUNK + (z & 15)) * CHUNK + (x & 15)] : B.AIR;
+    const cx = x >> 4, cz = z >> 4;
+    const c = this.chunks.get(cx + ',' + cz);
+    if (c) return c[(y * CHUNK + (z & 15)) * CHUNK + (x & 15)];
+    return this.infinite.getBlock(x, y, z);
   }
 
   /** 直接写入（不触发重建，供生成阶段使用） */
   setRaw(x, y, z, id) {
-    if (x < 0 || z < 0 || x >= SIZE_X || z >= SIZE_Z || y < 0 || y >= HEIGHT) return;
+    if (y < 0 || y >= HEIGHT) return;
     const c = this.chunks.get((x >> 4) + ',' + (z >> 4));
     if (c) c[(y * CHUNK + (z & 15)) * CHUNK + (x & 15)] = id;
   }
@@ -76,6 +79,14 @@ export class World {
     if ((z & 15) === 0) this.rebuildChunk(cx, cz - 1);
     if ((z & 15) === 15) this.rebuildChunk(cx, cz + 1);
     if (this.onEdit) this.onEdit(x, y, z, id);
+  }
+
+  /** 确保某区块的数据存在（由 infinite 生成） */
+  ensureChunk(cx, cz) {
+    const k = this.key(cx, cz);
+    if (!this.chunks.has(k)) {
+      this.chunks.set(k, this.infinite.generateChunk(cx, cz));
+    }
   }
 
   isSolid(x, y, z) {
@@ -98,59 +109,17 @@ export class World {
     return Math.max(3, Math.min(HEIGHT - 14, Math.floor(h)));
   }
 
-  /** 生成一个区块的地形数据（不含树木） */
+  /** 生成一个区块的地形数据（含树木） */
   generateChunk(cx, cz) {
-    const data = new Uint8Array(CHUNK * CHUNK * HEIGHT);
-    for (let lz = 0; lz < CHUNK; lz++)
-      for (let lx = 0; lx < CHUNK; lx++) {
-        const x = cx * CHUNK + lx, z = cz * CHUNK + lz;
-        const top = this.heightAt(x, z);        // 地表以上第一格空气的 y
-        const sandy = top <= SEA + 1;           // 水边/水下铺沙
-        for (let y = 0; y < top; y++) {
-          let id;
-          if (y === 0) id = B.BEDROCK;                       // 世界底板
-          else if (y === top - 1) id = sandy ? B.SAND : B.GRASS; // 表层
-          else if (y >= top - 3) id = sandy ? B.SAND : B.DIRT;   // 亚表层
-          else id = B.STONE;                                    // 深处岩层
-          data[(y * CHUNK + lz) * CHUNK + lx] = id;
-        }
-        // 低于海平面的沟壑注水
-        for (let y = top; y <= SEA; y++) data[(y * CHUNK + lz) * CHUNK + lx] = B.WATER;
-      }
+    const data = this.infinite.generateChunk(cx, cz);
     this.chunks.set(this.key(cx, cz), data);
-  }
-
-  /** 全局树木装饰（在地形全部生成后调用，允许跨区块写入） */
-  placeTrees() {
-    for (let z = 2; z < SIZE_Z - 2; z++)
-      for (let x = 2; x < SIZE_X - 2; x++) {
-        if (hash2(x, z) > 0.012) continue;              // ~1.2% 的列长树
-        const top = this.heightAt(x, z);
-        if (top <= SEA + 1) continue;                    // 不长在水里/沙滩
-        if (this.getBlock(x, top - 1, z) !== B.GRASS) continue;
-        const trunk = 4 + Math.floor(hash2(x * 3, z * 7) * 3); // 树干高 4~6
-        // 树冠：下两层 5×5，上两层 3×3，随机缺角更自然
-        for (let dy = trunk - 2; dy <= trunk + 1; dy++) {
-          const r = dy <= trunk - 1 ? 2 : 1;
-          for (let dx = -r; dx <= r; dx++)
-            for (let dz = -r; dz <= r; dz++) {
-              if (dx === 0 && dz === 0 && dy < trunk) continue; // 树干位置
-              if (Math.abs(dx) === r && Math.abs(dz) === r && hash2(x + dx * 9, z + dz * 9 + dy) < 0.5) continue;
-              const yy = top + dy;
-              if (yy < HEIGHT && this.getBlock(x + dx, yy, z + dz) === B.AIR)
-                this.setRaw(x + dx, yy, z + dz, B.LEAVES);
-            }
-        }
-        for (let dy = 0; dy < trunk; dy++) this.setRaw(x, top + dy, z, B.LOG);
-      }
   }
 
   /** 找出生点：世界中心第一格坚实地面之上 */
   findSpawn() {
     const x = SIZE_X >> 1, z = SIZE_Z >> 1;
-    for (let y = HEIGHT - 1; y > 0; y--)
-      if (this.isSolid(x, y, z)) return { x: x + 0.5, y: y + 1.01, z: z + 0.5 };
-    return { x: x + 0.5, y: HEIGHT - 8, z: z + 0.5 };
+    const top = this.infinite.heightAt(x, z);
+    return { x: x + 0.5, y: Math.max(top, SEA + 1) + 1.01, z: z + 0.5 };
   }
 
   // ==================== 网格化 ====================
@@ -291,7 +260,6 @@ export class World {
 
   /** 编辑后重建（复用 Mesh 对象只换 Geometry，避免场景图抖动） */
   rebuildChunk(cx, cz) {
-    if (cx < 0 || cz < 0 || cx >= WORLD_CX || cz >= WORLD_CZ) return;
     const k = this.key(cx, cz);
     const old = this.meshes.get(k);
     if (!old) return; // 尚未构建（生成阶段）

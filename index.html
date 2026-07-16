@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>方块世界 · VoxelCraft</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
@@ -56,6 +56,132 @@
       <p class="seed" id="seed-label"></p>
     </div>
   </div>
+
+  <!-- 移动端控制层 -->
+  <style>
+    .mobile-controls {
+      position: fixed; inset: 0; pointer-events: none; z-index: 10;
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: 20px; padding-bottom: 40px;
+    }
+    .mobile-controls > * { pointer-events: auto; }
+    .mobile-top {
+      display: flex; justify-content: space-between; align-items: flex-start;
+    }
+    .mobile-bottom {
+      display: flex; justify-content: space-between; align-items: flex-end;
+      gap: 20px;
+    }
+    .joystick-area {
+      width: 160px; height: 160px;
+      position: relative;
+    }
+    .joystick-base {
+      position: absolute; inset: 0;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.08);
+      border: 2px solid rgba(255,255,255,0.2);
+      backdrop-filter: blur(4px);
+    }
+    .joystick-knob {
+      position: absolute; left: 50%; top: 50%;
+      width: 56px; height: 56px;
+      margin: -28px 0 0 -28px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.35);
+      border: 2px solid rgba(255,255,255,0.5);
+      transition: none;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+    }
+    .joystick-knob.active { background: rgba(255,255,255,0.55); }
+    .right-controls {
+      display: flex; flex-direction: column; align-items: flex-end; gap: 12px;
+    }
+    .btn-row { display: flex; gap: 10px; }
+    .m-btn {
+      width: 64px; height: 64px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.12);
+      border: 2px solid rgba(255,255,255,0.25);
+      color: #fff; font-size: 22px;
+      display: flex; align-items: center; justify-content: center;
+      user-select: none; -webkit-user-select: none;
+      touch-action: none;
+      backdrop-filter: blur(4px);
+      transition: background 0.08s, transform 0.08s;
+    }
+    .m-btn:active { background: rgba(255,255,255,0.4); transform: scale(0.92); }
+    .m-btn.jump { width: 72px; height: 72px; font-size: 28px; }
+    .m-btn.fly { width: 52px; height: 52px; font-size: 16px; }
+    .m-btn.action {
+      width: 80px; height: 80px; border-radius: 50%;
+      font-size: 14px; font-weight: bold;
+    }
+    .m-btn.action.break { background: rgba(255,80,60,0.25); border-color: rgba(255,80,60,0.5); }
+    .m-btn.action.place { background: rgba(60,180,80,0.25); border-color: rgba(60,180,80,0.5); }
+    .m-btn.action.break:active { background: rgba(255,80,60,0.5); }
+    .m-btn.action.place:active { background: rgba(60,180,80,0.5); }
+    .mobile-hotbar-scroll {
+      position: fixed; bottom: 180px; left: 50%; transform: translateX(-50%);
+      display: none; gap: 6px; padding: 6px 10px;
+      background: rgba(0,0,0,0.35); border-radius: 8px;
+      overflow-x: auto; max-width: 90vw;
+      -webkit-overflow-scrolling: touch;
+    }
+    .mobile-hotbar-scroll::-webkit-scrollbar { display: none; }
+    .m-slot {
+      width: 56px; height: 56px; flex-shrink: 0;
+      border: 2px solid rgba(255,255,255,0.2); border-radius: 6px;
+      background: rgba(20,20,24,0.5);
+      display: flex; align-items: center; justify-content: center;
+      position: relative;
+    }
+    .m-slot canvas { width: 40px; height: 40px; image-rendering: pixelated; }
+    .m-slot .m-num { position: absolute; top: 1px; left: 3px; font-size: 9px; color: rgba(255,255,255,0.5); }
+    .m-slot.active { border-color: #fff; box-shadow: 0 0 8px rgba(255,255,255,0.3); }
+    .gyro-toggle {
+      position: fixed; top: 10px; right: 10px; z-index: 15;
+      display: none; padding: 6px 10px; border-radius: 6px;
+      background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.2);
+      color: rgba(255,255,255,0.7); font-size: 11px;
+      pointer-events: auto; cursor: pointer;
+    }
+    .gyro-toggle.on { color: #6bff8f; border-color: rgba(107,255,143,0.4); }
+    @media (max-width: 768px) {
+      .menu-box h1 { font-size: 36px !important; letter-spacing: 6px !important; }
+      .menu-controls { grid-template-columns: repeat(2, 1fr) !important; }
+      .menu-btns { flex-direction: column; gap: 8px !important; }
+      .menu-btns button { width: 200px; }
+      .subtitle { font-size: 12px !important; letter-spacing: 2px !important; }
+      #hint { display: none !important; }
+    }
+  </style>
+
+  <div class="mobile-controls" id="mobile-ui" style="display:none;">
+    <div class="mobile-top">
+      <div class="gyro-toggle" id="gyro-btn">陀螺仪: 关</div>
+    </div>
+    <div class="mobile-bottom">
+      <div class="joystick-area" id="joystick">
+        <div class="joystick-base"></div>
+        <div class="joystick-knob" id="joystick-knob"></div>
+      </div>
+      <div class="right-controls">
+        <div class="btn-row">
+          <div class="m-btn fly" id="m-fly">飞</div>
+          <div class="m-btn" id="m-sprint">⚡</div>
+        </div>
+        <div class="btn-row">
+          <div class="m-btn jump" id="m-jump">↑</div>
+        </div>
+        <div class="btn-row" style="margin-top:8px;">
+          <div class="m-btn action break" id="m-break">挖掘</div>
+          <div class="m-btn action place" id="m-place">放置</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="mobile-hotbar-scroll" id="mobile-hotbar"></div>
 
   <!-- 致命错误提示 -->
   <div id="fatal"></div>

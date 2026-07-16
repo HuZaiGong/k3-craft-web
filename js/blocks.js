@@ -43,6 +43,9 @@ export const HOTBAR = [
   B.LOG, B.SAND, B.GLASS, B.BRICK,
 ];
 
+export const BLOCK_TILES = {};
+HOTBAR.forEach(id => { BLOCK_TILES[id] = BLOCKS[id].tiles; });
+
 /** 取某个面的图集索引：dir=[0,1,0]顶面 / [0,-1,0]底面 / 其余侧面 */
 export function faceTile(id, dir) {
   const t = BLOCKS[id].tiles;

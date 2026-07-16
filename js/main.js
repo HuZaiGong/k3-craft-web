@@ -9,6 +9,7 @@ import { World, CHUNK, HEIGHT, WORLD_CX, WORLD_CZ, SIZE_X, SIZE_Z } from './worl
 import { Player } from './player.js';
 import { raycastVoxel } from './raycast.js';
 import { Particles } from './particles.js';
+import { MobileInput } from './mobile.js';
 
 // ==================== 存档（localStorage） ====================
 const LS_SEED = 'voxelcraft_seed_v1';
@@ -36,11 +37,14 @@ const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerH
 scene.fog = new THREE.Fog(0x87ceeb, 50, 170);
 
 // 光照：半球环境光 + 平行阳光（昼夜循环驱动）
-const hemi = new THREE.HemisphereLight(0xbfd9ff, 0x5a4a35, 0.7);
+const hemi = new THREE.HemisphereLight(0xc8e0ff, 0x6b5a45, 0.85);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xffffff, 1.0);
+const sun = new THREE.DirectionalLight(0xfff5e6, 1.2);
 scene.add(sun);
 scene.add(sun.target);
+
+const ambient = new THREE.AmbientLight(0x404060, 0.3);
+scene.add(ambient);
 
 // 星空（夜间可见，不受雾影响）
 const stars = (() => {
@@ -161,6 +165,31 @@ const keys = { f: false, b: false, l: false, r: false, jump: false, sprint: fals
 let state = 'loading'; // loading -> menu -> playing ⇄ paused
 let debugOn = false;
 
+// ==================== 移动端输入 ====================
+const mobile = new MobileInput((mkeys) => {
+  Object.assign(keys, mkeys);
+});
+
+window.addEventListener('mobile-look', (e) => {
+  if (state === 'playing') {
+    player.look(e.detail.dx, e.detail.dy);
+  }
+});
+
+window.addEventListener('mobile-toggle-fly', () => {
+  if (state === 'playing') {
+    player.fly = !player.fly;
+    player.vel.y = 0;
+    flashName(player.fly ? '飞行模式：开' : '飞行模式：关');
+  }
+});
+
+window.addEventListener('mobile-action', (e) => {
+  if (state !== 'playing') return;
+  if (e.detail === 'break') doBreak();
+  else if (e.detail === 'place') doPlace();
+});
+
 const KEYMAP = { KeyW: 'f', KeyS: 'b', KeyA: 'l', KeyD: 'r', Space: 'jump', ShiftLeft: 'sprint', ShiftRight: 'sprint' };
 window.addEventListener('keydown', (e) => {
   if (e.code === 'F3') { e.preventDefault(); debugOn = !debugOn; ui.debug.style.display = debugOn ? 'block' : 'none'; return; }
@@ -276,9 +305,16 @@ function updateDayNight(dt) {
   // 阳光绕世界中心旋转
   sun.position.set(worldCenter.x + Math.cos(ang) * 140, elev * 140, worldCenter.z + 40);
   sun.target.position.copy(worldCenter);
-  sun.intensity = 1.05 * dayF;
-  sun.color.setHSL(0.12, 0.5, 0.5 + 0.5 * smooth(0, 0.4, elev)); // 晨昏偏暖
-  hemi.intensity = 0.22 + 0.5 * dayF;
+  hemi.intensity = 0.35 + 0.55 * dayF;
+
+  if (dayF < 0.2) {
+    const moonIntensity = (0.2 - dayF) * 2.5;
+    sun.intensity = moonIntensity;
+    sun.color.setHSL(0.65, 0.3, 0.7);
+  } else {
+    sun.intensity = 1.05 * dayF;
+    sun.color.setHSL(0.12, 0.5, 0.5 + 0.5 * smooth(0, 0.4, elev));
+  }
 
   // 天空 & 雾颜色：夜->昼插值，接近日出日落混入橙红
   skyCur.copy(skyNight).lerp(skyDay, dayF);
@@ -296,7 +332,7 @@ function updateDayNight(dt) {
 const tick = () => new Promise((r) => setTimeout(r, 0));
 async function buildWorld() {
   const chunks = WORLD_CX * WORLD_CZ;
-  const total = chunks * 2 + 2;
+  const total = chunks * 2 + 1;
   let done = 0;
   const progress = async (text) => {
     ui.loadFill.style.width = ((done / total) * 100).toFixed(1) + '%';
@@ -309,8 +345,6 @@ async function buildWorld() {
       world.generateChunk(cx, cz);
       if (++done % 8 === 0) await progress('正在生成地形…');
     }
-  world.placeTrees();
-  done++; await progress('正在种植树木…');
 
   // 应用玩家历史改动
   for (const k in edits) {
@@ -325,6 +359,36 @@ async function buildWorld() {
       if (++done % 6 === 0) await progress('正在构建网格…');
     }
   await progress('完成！');
+}
+
+// ==================== 动态区块管理（无限世界） ====================
+function updateChunks() {
+  const toDelete = world.infinite.updatePlayerPos(player.pos.x, player.pos.z);
+
+  for (const key of toDelete) {
+    const group = world.meshes.get(key);
+    if (group) {
+      if (group.opaque) {
+        scene.remove(group.opaque);
+        group.opaque.geometry.dispose();
+      }
+      if (group.water) {
+        scene.remove(group.water);
+        group.water.geometry.dispose();
+      }
+      world.meshes.delete(key);
+    }
+    world.chunks.delete(key);
+  }
+
+  const visible = world.infinite.getVisibleChunks();
+  for (const { cx, cz } of visible) {
+    const key = world.key(cx, cz);
+    if (!world.meshes.has(key)) {
+      world.generateChunk(cx, cz);
+      world.buildChunk(cx, cz);
+    }
+  }
 }
 
 // ==================== 调试信息 ====================
@@ -368,6 +432,9 @@ function loop() {
       camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 10);
       camera.updateProjectionMatrix();
     }
+
+    // 动态区块管理
+    updateChunks();
 
     // 准星射线 -> 高亮框
     player.lookDir(rayDir);
@@ -430,6 +497,15 @@ window.addEventListener('resize', () => {
     ui.menu.style.display = 'flex';
     state = 'menu';
   }
+  // 构建移动端快捷栏
+  if (mobile.isMobile) {
+    MobileInput.buildHotbar(atlasCanvas, (i) => {
+      selectSlot(i);
+    });
+    const firstSlot = document.querySelector('#mobile-hotbar .m-slot');
+    if (firstSlot) firstSlot.classList.add('active');
+  }
+
   clock.start();
   loop();
 })();

@@ -110,11 +110,15 @@ export class Player {
     if (this.fly) {
       this.vel.y = ((k.jump ? 1 : 0) - (k.sprint ? 1 : 0)) * FLY_SPEED;
     } else if (this.inWater) {
-      // 水中：弱重力 + 阻尼，按空格上浮
-      this.vel.y -= 6 * dt;
-      this.vel.y *= 0.96;
-      if (this.vel.y < -3) this.vel.y = -3;
-      if (k.jump) this.vel.y = Math.min(this.vel.y + 20 * dt, 3);
+      // 水中物理：自然浮力 + 主动上浮
+      if (!this.headInWater) {
+        this.vel.y = Math.max(this.vel.y, 4.5);
+      } else {
+        this.vel.y -= 2.5 * dt;
+        this.vel.y *= 0.92;
+        if (this.vel.y < -1.5) this.vel.y = -1.5;
+        if (k.jump) this.vel.y = Math.min(this.vel.y + 35 * dt, 5.5);
+      }
     } else {
       this.vel.y -= GRAVITY * dt;
       if (this.vel.y < -40) this.vel.y = -40; // 终端速度
@@ -128,9 +132,11 @@ export class Player {
     this.pos.z += dz; this.clip('z', dz);
     this.pos.y += dy; this.clip('y', dy);
 
-    // 世界边界 & 兜底（掉出世界则拉回）
-    this.pos.x = Math.max(this.halfW, Math.min(SIZE_X - this.halfW, this.pos.x));
-    this.pos.z = Math.max(this.halfW, Math.min(SIZE_Z - this.halfW, this.pos.z));
+    // 世界边界 & 兜底
+    if (!this.inWater) {
+      this.pos.x = Math.max(this.halfW, Math.min(SIZE_X - this.halfW, this.pos.x));
+      this.pos.z = Math.max(this.halfW, Math.min(SIZE_Z - this.halfW, this.pos.z));
+    }
     if (this.pos.y > HEIGHT + 20) { this.pos.y = HEIGHT + 20; this.vel.y = 0; }
     if (this.pos.y < 1) { this.pos.y = 1; this.vel.y = 0; }
   }

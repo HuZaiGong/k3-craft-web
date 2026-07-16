@@ -156,3 +156,24 @@ html, body {
   padding: 18px 22px; font-size: 14px; line-height: 1.7;
   white-space: pre-wrap; max-width: 480px;
 }
+
+/* ===== 移动端适配 ===== */
+@media (max-width: 768px) {
+  .menu-box h1 { font-size: 36px; letter-spacing: 6px; }
+  .menu-controls { grid-template-columns: repeat(2, 1fr); }
+  .menu-btns { flex-direction: column; gap: 8px; }
+  .menu-btns button { width: 200px; }
+  .subtitle { font-size: 12px; letter-spacing: 2px; }
+  #hint { display: none; }
+  #debug { font-size: 10px; padding: 4px 6px; }
+  #crosshair { width: 18px; height: 18px; }
+}
+
+@media (max-width: 480px) {
+  .joystick-area { width: 130px; height: 130px; }
+  .joystick-knob { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
+  .m-btn { width: 52px; height: 52px; font-size: 18px; }
+  .m-btn.jump { width: 60px; height: 60px; font-size: 24px; }
+  .m-btn.action { width: 64px; height: 64px; font-size: 12px; }
+  .mobile-bottom { padding-bottom: 20px; }
+}
