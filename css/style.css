@@ -1,0 +1,158 @@
+/* ===== 方块世界 · 全局样式 ===== */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  background: #0b0e14;
+  font-family: "Courier New", ui-monospace, monospace;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* ---- 准星（difference 混合，任何底色上都清晰） ---- */
+#crosshair {
+  position: fixed; left: 50%; top: 50%;
+  width: 22px; height: 22px;
+  transform: translate(-50%, -50%);
+  mix-blend-mode: difference;
+  pointer-events: none;
+  display: none;
+}
+#crosshair::before, #crosshair::after {
+  content: ""; position: absolute; background: #fff;
+}
+#crosshair::before { left: 50%; top: 0; width: 2px; height: 100%; transform: translateX(-50%); }
+#crosshair::after  { top: 50%; left: 0; height: 2px; width: 100%; transform: translateY(-50%); }
+
+/* ---- 入水滤镜 ---- */
+#water-overlay {
+  position: fixed; inset: 0;
+  background: rgba(24, 78, 168, 0.35);
+  pointer-events: none; display: none;
+}
+
+/* ---- 选中方块名称 ---- */
+#block-name {
+  position: fixed; left: 50%; bottom: 92px;
+  transform: translateX(-50%);
+  color: #fff; font-size: 15px; letter-spacing: 2px;
+  text-shadow: 2px 2px 0 rgba(0,0,0,.6);
+  opacity: 0; transition: opacity .4s;
+  pointer-events: none;
+}
+
+/* ---- 快捷栏 ---- */
+#hotbar {
+  position: fixed; left: 50%; bottom: 18px;
+  transform: translateX(-50%);
+  display: none; gap: 4px;
+  padding: 4px;
+  background: rgba(0, 0, 0, .45);
+  border: 2px solid rgba(255, 255, 255, .25);
+  border-radius: 6px;
+}
+.slot {
+  width: 52px; height: 52px;
+  border: 2px solid rgba(255, 255, 255, .28);
+  border-radius: 4px;
+  background: rgba(20, 20, 24, .6);
+  display: flex; align-items: center; justify-content: center;
+  position: relative;
+  transition: transform .08s, border-color .08s;
+}
+.slot canvas { width: 40px; height: 40px; image-rendering: pixelated; }
+.slot .num {
+  position: absolute; top: 1px; left: 4px;
+  font-size: 10px; color: rgba(255,255,255,.55);
+  text-shadow: 1px 1px 0 #000;
+}
+.slot.active {
+  border-color: #fff;
+  transform: scale(1.12);
+  box-shadow: 0 0 10px rgba(255, 255, 255, .35);
+  z-index: 1;
+}
+
+/* ---- 左下角提示 ---- */
+#hint {
+  position: fixed; left: 12px; bottom: 12px;
+  color: rgba(255, 255, 255, .55);
+  font-size: 11px; line-height: 1.7;
+  text-shadow: 1px 1px 0 #000;
+  pointer-events: none;
+  display: none;
+}
+
+/* ---- F3 调试面板 ---- */
+#debug {
+  position: fixed; left: 10px; top: 10px;
+  color: #e8f0ff; font-size: 12px; line-height: 1.6;
+  background: rgba(0, 0, 0, .45);
+  padding: 8px 10px; border-radius: 4px;
+  display: none; pointer-events: none;
+  white-space: pre;
+}
+
+/* ---- 加载页 ---- */
+#loading {
+  position: fixed; inset: 0; z-index: 30;
+  background: radial-gradient(ellipse at center, #1a2333 0%, #0b0e14 100%);
+  display: flex; align-items: center; justify-content: center;
+}
+.load-box { text-align: center; width: 320px; }
+.load-title { color: #fff; font-size: 34px; letter-spacing: 10px; text-shadow: 3px 3px 0 #2e6b24; margin-bottom: 10px; }
+.load-sub { color: rgba(255,255,255,.6); font-size: 13px; margin-bottom: 16px; }
+.load-bar { height: 14px; border: 2px solid rgba(255,255,255,.4); border-radius: 3px; padding: 2px; }
+#load-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #4e9b3a, #7cc85e); transition: width .1s; }
+
+/* ---- 菜单 ---- */
+#menu {
+  position: fixed; inset: 0; z-index: 20;
+  display: none;
+  align-items: center; justify-content: center;
+  background: rgba(8, 10, 16, .62);
+  backdrop-filter: blur(3px);
+  cursor: pointer;
+}
+.menu-box { text-align: center; color: #fff; max-width: 560px; padding: 24px; }
+.menu-box h1 {
+  font-size: 52px; letter-spacing: 14px;
+  text-shadow: 4px 4px 0 #2e6b24, 8px 8px 0 rgba(0,0,0,.4);
+  margin-bottom: 6px;
+}
+.subtitle { color: rgba(255,255,255,.6); letter-spacing: 4px; font-size: 14px; margin-bottom: 26px; }
+.menu-tip { color: #ffd75e; font-size: 15px; margin-bottom: 22px; animation: blink 1.6s infinite; }
+@keyframes blink { 50% { opacity: .35; } }
+.menu-controls {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 8px; margin-bottom: 26px;
+}
+.menu-controls span {
+  background: rgba(255,255,255,.08);
+  border: 1px solid rgba(255,255,255,.15);
+  border-radius: 4px; padding: 7px 4px;
+  font-size: 12px; color: rgba(255,255,255,.8);
+}
+.menu-btns { display: flex; gap: 12px; justify-content: center; margin-bottom: 14px; }
+.menu-btns button {
+  font-family: inherit; font-size: 13px;
+  color: #fff; background: rgba(255,255,255,.1);
+  border: 1px solid rgba(255,255,255,.3);
+  padding: 8px 18px; border-radius: 4px; cursor: pointer;
+}
+.menu-btns button:hover { background: rgba(255,255,255,.22); }
+.seed { color: rgba(255,255,255,.35); font-size: 11px; letter-spacing: 1px; }
+
+/* ---- 致命错误 ---- */
+#fatal {
+  position: fixed; z-index: 99; left: 50%; top: 40%;
+  transform: translate(-50%, -50%);
+  display: none;
+  background: #3a0d0d; color: #ffb4b4;
+  border: 2px solid #ff6b6b; border-radius: 6px;
+  padding: 18px 22px; font-size: 14px; line-height: 1.7;
+  white-space: pre-wrap; max-width: 480px;
+}

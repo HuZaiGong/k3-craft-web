@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>方块世界 · VoxelCraft</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <!-- 准星 -->
+  <div id="crosshair"></div>
+  <!-- 入水时的蓝色滤镜 -->
+  <div id="water-overlay"></div>
+
+  <!-- 顶部：当前选中方块名称 -->
+  <div id="block-name"></div>
+
+  <!-- 底部快捷栏（9 格，由 JS 生成） -->
+  <div id="hotbar"></div>
+
+  <!-- 左下角操作提示 -->
+  <div id="hint">
+    WASD 移动 · Shift 疾跑 · 空格 跳跃<br />
+    左键 挖掘 · 右键 放置 · 滚轮/1-9 切换 · F 飞行 · F3 调试
+  </div>
+
+  <!-- F3 调试面板 -->
+  <pre id="debug"></pre>
+
+  <!-- 加载进度 -->
+  <div id="loading">
+    <div class="load-box">
+      <div class="load-title">方块世界</div>
+      <div class="load-sub" id="load-text">正在生成世界…</div>
+      <div class="load-bar"><div id="load-fill"></div></div>
+    </div>
+  </div>
+
+  <!-- 主菜单 / 暂停菜单 -->
+  <div id="menu">
+    <div class="menu-box">
+      <h1>方块世界</h1>
+      <p class="subtitle">VoxelCraft · 纯前端体素沙盒</p>
+      <p class="menu-tip" id="menu-tip">点击任意处进入游戏（将锁定鼠标指针）</p>
+      <div class="menu-controls">
+        <span>WASD 移动</span><span>Shift 疾跑</span><span>空格 跳跃</span>
+        <span>左键 挖掘</span><span>右键 放置</span><span>滚轮 / 1-9 切换方块</span>
+        <span>F 飞行模式</span><span>F3 调试信息</span><span>Esc 暂停</span>
+      </div>
+      <div class="menu-btns">
+        <button id="btn-reset" title="清除你的所有改动，恢复初始地形">重置世界</button>
+        <button id="btn-new" title="换一个随机种子，生成全新世界">新的世界</button>
+      </div>
+      <p class="seed" id="seed-label"></p>
+    </div>
+  </div>
+
+  <!-- 致命错误提示 -->
+  <div id="fatal"></div>
+
+  <script>
+    // 全局错误兜底：直接把错误显示在页面上，方便排查
+    window.addEventListener('error', (e) => {
+      const el = document.getElementById('fatal');
+      el.style.display = 'block';
+      el.textContent = '出错了：' + (e.message || e.type) + '\n请确认通过 http:// 方式打开（不能直接双击 html 文件）';
+    });
+  </script>
+  <!-- Three.js 本地引入，无外部 CDN 依赖 -->
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.js" } }
+  </script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
